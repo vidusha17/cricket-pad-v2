@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CricketPad</title>
+<style>
+  * {
+    box-sizing: border-box;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: none;
+  }
+  body {
+    margin: 0;
+    background: #111318;
+    color: #fff;
+    font-family: system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 28px;
+  }
+  .top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .group { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    background: #252a36;
+    border: 2px solid #3c4457;
+    color: #f1f5f9;
+    border-radius: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+  }
+  .btn.active {
+    background: #3b82f6;
+    border-color: #93c5fd;
+    transform: scale(0.95);
+  }
+  .shoulder { width: 82px; height: 42px; }
+  .small-btn { padding: 8px 12px; font-size: 12px; }
+  .status {
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #854d0e;
+    font-weight: 600;
+  }
+  .status.ok { background: #14532d; }
+  .status.err { background: #7f1d1d; }
+
+  .main-area {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 6px;
+  }
+  .side { display: flex; align-items: center; gap: 14px; height: 100%; }
+  .stick-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .stick-zone {
+    width: 142px;
+    height: 142px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #1e2430 0%, #151922 100%);
+    border: 2px solid #475569;
+    position: relative;
+  }
+  .knob {
+    width: 58px;
+    height: 58px;
+    border-radius: 50%;
+    background: #64748b;
+    border: 2px solid #cbd5e1;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+  .dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 38px);
+    grid-template-rows: repeat(3, 38px);
+    gap: 4px;
+  }
+  .dpad .btn { border-radius: 8px; font-size: 13px; }
+  .abxy {
+    display: grid;
+    grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(3, 52px);
+    gap: 4px;
+  }
+  .abxy .btn { border-radius: 50%; font-size: 18px; }
+  .btn-y { background: #a16207; border-color: #facc15; }
+  .btn-x { background: #1d4ed8; border-color: #60a5fa; }
+  .btn-b { background: #b91c1c; border-color: #f87171; }
+  .btn-a { background: #15803d; border-color: #4ade80; }
+  .stick-click { width: 54px; height: 34px; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="group">
+      <div class="btn shoulder" data-btn="LT">LT</div>
+      <div class="btn shoulder" data-btn="LB">LB</div>
+    </div>
+
+    <div class="group">
+      <div class="btn small-btn" data-btn="BACK">BACK</div>
+      <div id="status" class="status">Searching PC...</div>
+      <div class="btn small-btn" id="ipBtn">IP</div>
+      <div class="btn small-btn" data-btn="START">START</div>
+    </div>
+
+    <div class="group">
+      <div class="btn shoulder" data-btn="RB">RB</div>
+      <div class="btn shoulder" data-btn="RT">RT</div>
+    </div>
+  </div>
+
+  <div class="main-area">
+    <div class="side">
+      <div class="stick-wrap">
+        <div class="stick-zone" id="stickL"><div class="knob"></div></div>
+        <div class="btn stick-click" data-btn="L3">L3</div>
+      </div>
+      <div class="dpad">
+        <div></div><div class="btn" data-btn="DU">▲</div><div></div>
+        <div class="btn" data-btn="DL">◀</div><div></div><div class="btn" data-btn="DR">▶</div>
+        <div></div><div class="btn" data-btn="DD">▼</div><div></div>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="stick-wrap">
+        <div class="stick-zone" id="stickR"><div class="knob"></div></div>
+        <div class="btn stick-click" data-btn="R3">R3</div>
+      </div>
+      <div class="abxy">
+        <div></div><div class="btn btn-y" data-btn="Y">Y</div><div></div>
+        <div class="btn btn-x" data-btn="X">X</div><div></div><div class="btn btn-b" data-btn="B">B</div>
+        <div></div><div class="btn btn-a" data-btn="A">A</div><div></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const statusEl = document.getElementById("status");
+
+  window.onNativeStatus = (state, detail) => {
+    statusEl.className = "status";
+    if (state === "connected") {
+      statusEl.textContent = `Connected: ${detail}`;
+      statusEl.classList.add("ok");
+    } else if (state === "error") {
+      statusEl.textContent = detail || "Error";
+      statusEl.classList.add("err");
+    } else {
+      statusEl.textContent = "Searching PC...";
+    }
+  };
+
+  statusEl.addEventListener("click", () => {
+    window.AndroidBridge?.rediscover();
+  });
+
+  document.getElementById("ipBtn").addEventListener("click", () => {
+    const ip = prompt("Enter Laptop IP shown on CricketController.exe:");
+    if (ip && ip.trim()) {
+      window.AndroidBridge?.setManualIp(ip.trim());
+    }
+  });
+
+  function send(obj) {
+    window.AndroidBridge?.send(JSON.stringify(obj));
+  }
+
+  document.querySelectorAll("[data-btn]").forEach(el => {
+    const name = el.dataset.btn;
+    const activePointers = new Set();
+
+    const press = (e) => {
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      if (activePointers.size === 0) {
+        el.classList.add("active");
+        window.AndroidBridge?.vibrate();
+        send({ type: "btn", name, pressed: true });
+      }
+      activePointers.add(e.pointerId);
+    };
+
+    const release = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size === 0) {
+        el.classList.remove("active");
+        send({ type: "btn", name, pressed: false });
+      }
+    };
+
+    el.addEventListener("pointerdown", press);
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("lostpointercapture", release);
+  });
+
+  function setupStick(id, side) {
+    const zone = document.getElementById(id);
+    const knob = zone.querySelector(".knob");
+    let pid = null;
+    let centerX = 0, centerY = 0, maxR = 45;
+    let lastX = 0, lastY = 0;
+
+    function updateStick(clientX, clientY) {
+      let dx = clientX - centerX;
+      let dy = clientY - centerY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+
+      const nx = +(dx / maxR).toFixed(2);
+      const ny = +(-dy / maxR).toFixed(2);
+      if (nx !== lastX || ny !== lastY) {
+        lastX = nx;
+        lastY = ny;
+        send({ type: "stick", side, x: nx, y: ny });
+      }
+    }
+
+    zone.addEventListener("pointerdown", (e) => {
+      if (pid !== null) return;
+      e.preventDefault();
+      pid = e.pointerId;
+      zone.setPointerCapture(pid);
+      const rect = zone.getBoundingClientRect();
+      centerX = rect.left + rect.width / 2;
+      centerY = rect.top + rect.height / 2;
+      maxR = rect.width * 0.35;
+      updateStick(e.clientX, e.clientY);
+    });
+
+    zone.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== pid) return;
+      updateStick(e.clientX, e.clientY);
+    });
+
+    const reset = (e) => {
+      if (e.pointerId !== pid) return;
+      pid = null;
+      knob.style.transform = "translate(-50%, -50%)";
+      lastX = 0;
+      lastY = 0;
+      send({ type: "stick", side, x: 0, y: 0 });
+    };
+
+    zone.addEventListener("pointerup", reset);
+    zone.addEventListener("pointercancel", reset);
+    zone.addEventListener("lostpointercapture", reset);
+  }
+
+  setupStick("stickL", "L");
+  setupStick("stickR", "R");
+</script>
+</body>
+</html>
